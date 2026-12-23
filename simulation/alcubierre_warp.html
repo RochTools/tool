@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alcubierre Warp Metric — Numerical Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#07111d;--p:#101f31;--line:#29425c;--cyan:#66dcff;--muted:#a9bbcf;--orange:#ffc477}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#173451 0,transparent 40%),var(--bg);color:#edf5ff;font-family:system-ui,Arial,sans-serif}
+main{max-width:1100px;margin:auto;padding:clamp(12px,3vw,22px)}h1{font-size:clamp(24px,4vw,36px);margin:0}.lead{color:var(--muted);line-height:1.8}
+.grid{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:15px}.panel{background:linear-gradient(150deg,#14263b,#0d1928);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:15px}
+h2{font-size:18px;margin:0 0 14px}.field{margin:17px 0}.field label{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:#d1deec}output{color:var(--cyan);font-variant-numeric:tabular-nums}
+input{width:100%;accent-color:var(--cyan);margin-top:8px}select,button{width:100%;padding:10px;border-radius:9px;border:1px solid #3a5877;background:#142b44;color:white;font:inherit}
+button{cursor:pointer;background:#08799b;border-color:#169fc7}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:13px}.metric{background:#091626;border:1px solid #213b55;border-radius:11px;padding:12px}.metric small{display:block;color:var(--muted)}.metric strong{display:block;color:var(--cyan);font-size:18px;direction:ltr;text-align:left;overflow-wrap:anywhere;margin-top:5px}
+canvas{width:100%;height:auto;border-radius:12px;background:#081522;border:1px solid #203b55}
+.formula{direction:ltr;text-align:left;background:#081522;padding:12px;border-radius:10px;font:14px/1.8 ui-monospace,monospace;overflow-wrap:anywhere}
+.note{font-size:13px;line-height:1.8;color:var(--muted)}.warn{color:var(--orange)}.tag{display:inline-block;color:var(--cyan);border:1px solid #32617d;border-radius:99px;padding:5px 10px;font-size:12px}
+@media(max-width:780px){main{padding:12px}.grid{grid-template-columns:1fr}.panel{padding:14px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}canvas{width:100%;height:auto}.formula{font-size:12px}} @media(max-width:390px){.metrics{grid-template-columns:1fr}.metric strong{font-size:16px}}
+.ur,[lang=ur]{direction:rtl;text-align:right;line-height:2.2;font-family:"Noto Nastaliq Urdu",system-ui,sans-serif}
+</style></head><body><main>
+<button id="lang" style="width:auto;float:right">اردو</button>
+<span class="tag" data-u="ریاضی پر مبنی نمونہ">Numerical model based on the Alcubierre metric</span>
+<h1 data-u="خلا موڑنے والے انجن کی تجربہ گاہ">Warp Drive Physics Lab</h1>
+<p class="lead" data-u="یہ صفحہ حساب لگاتا ہے کہ جہاز کے گرد خلا کا بلبلہ بنانے کے لیے کتنی توانائی چاہیے۔">This version numerically integrates the Eulerian energy density for the Alcubierre shape function.</p>
+<section class="panel">
+<h2 data-u="حرکت کرتا ہوا خلا">Moving space (illustration)</h2>
+<canvas id="anim" width="800" height="400"></canvas>
+<p class="note" data-u="درمیان میں جہاز ہے جو دائیں طرف جا رہا ہے۔ آگے لکیریں قریب آتی ہیں، یعنی خلا سکڑتا ہے۔ پیچھے لکیریں دور ہوتی ہیں، یعنی خلا پھیلتا ہے۔ یہ صرف سمجھانے کی تصویر ہے، رفتار اور دیوار کی موٹائی آپ کی ترتیبات کے ساتھ بدلتی ہے، مگر ناپ اصل نہیں۔">The ship moves to the right. Lines bunch up in front (space contracts) and spread apart behind (space expands). Speed and wall thickness follow your settings; the drawing is not to scale.</p>
+<button id="play" data-u="چلائیں / روکیں">Play / pause</button>
+<button id="stop" data-u="سفر روک کر دیکھیں" style="margin-top:8px;background:#8a3b2f">Stop the ship</button>
+<p class="note warn" data-u="رفتار روشنی سے تیز کریں تو دو خطرے دکھیں گے۔ پہلا: جہاز سے بھیجا گیا اشارہ آگے کی دیوار تک نہیں پہنچتا، اس لیے بلبلہ قابو میں نہیں رہتا۔ دوسرا: راستے کے ذرات آگے جمع ہوتے ہیں اور رکنے پر زوردار دھماکے کی طرح نکلتے ہیں۔ یہ سائنسی اندازوں پر مبنی سمجھانے کی تصویر ہے۔">Set the speed above c to see two dangers: a signal from the ship cannot reach the front wall, and particles collect at the front and burst forward when the ship stops. This is an illustration of theoretical predictions.</p>
+</section>
+<div class="grid">
+<section class="panel">
+<h2 data-u="آپ کی ترتیبات">PHYSICAL PARAMETERS</h2>
+<div class="field"><label><span data-u="بلبلے کا سائز ">Bubble radius R </span><output id="rval"></output></label><input id="R" type="range" min="10" max="1000" step="10" value="100"></div>
+<div class="field"><label><span data-u="دیوار کی موٹائی ">Wall thickness Δ </span><output id="dval"></output></label><input id="D" type="range" min="1" max="200" step="1" value="20"></div>
+<div class="field"><label><span data-u="روشنی کے مقابلے میں رفتار ">Bubble speed v/c </span><output id="vval"></output></label><input id="V" type="range" min="0.01" max="2" step="0.01" value="1"></div>
+<div class="field"><label><span data-u="حساب کی باریکی ">Numerical samples (resolution) </span><output id="nval"></output></label><input id="N" type="range" min="1000" max="12000" step="1000" value="4000"></div>
+<button id="calc" data-u="دوبارہ حساب کریں">Recalculate</button>
+<p class="note" data-u="رفتار میں ۱ کا مطلب ہے کہ بلبلہ روشنی کی رفتار سے چل رہا ہے۔">A value of v/c = 1 means the warp-bubble coordinate speed equals the speed of light; it is not the ship’s local speed.</p>
+</section>
+<section class="panel">
+<h2 data-u="بلبلے کی شکل">BUBBLE PROFILE f(r)</h2>
+<p class="ur" dir="rtl" lang="ur" hidden>یہ لکیر بتاتی ہے کہ بلبلہ کہاں تک ہے۔ اندر اس کی قیمت ایک ہے، باہر صفر۔ جہاں لکیر گرتی ہے وہی بلبلے کی دیوار ہے۔</p>
+<canvas id="plot" width="800" height="370"></canvas>
+<div class="metrics">
+<div class="metric"><small data-u="حساب سے نکلی توانائی">Numerical energy integral</small><strong id="energy">—</strong></div>
+<div class="metric"><small data-u="پتلی دیوار کے فارمولے سے">Thin-wall formula (R ≥ 5Δ)</small><strong id="theory">—</strong></div>
+<div class="metric"><small data-u="دونوں میں فرق">Numerical vs formula</small><strong id="difference">—</strong></div>
+<div class="metric"><small data-u="اتنی توانائی کے برابر مادہ">Equivalent mass |E|/c²</small><strong id="mass">—</strong></div>
+<div class="metric"><small data-u="بلبلے کا سائز">Bubble radius</small><strong id="radius">—</strong></div>
+<div class="metric"><small data-u="دیوار کی موٹائی">Wall thickness</small><strong id="wall">—</strong></div>
+</div>
+<p id="compare" style="font-size:18px;color:var(--orange)"></p>
+<p class="note warn" id="alerts" aria-live="polite"></p>
+<h2 style="margin-top:18px" data-u="توانائی کہاں کتنی ہے">Energy density at the equator (θ = 90°)</h2>
+<p class="ur" dir="rtl" lang="ur" hidden>یہ لکیر جتنی نیچے جاتی ہے، وہاں اتنی زیادہ منفی توانائی چاہیے۔ ساری توانائی دیوار کے پاس ہے۔</p>
+<canvas id="rho" width="800" height="370"></canvas>
+<p class="note warn" id="warning" data-u="یہ کسی حقیقی انجن کی کل توانائی یا طاقت نہیں، صرف اس نمونے کا حساب ہے۔">This is the volume integral of the energy density measured by the chosen Eulerian observers for this Alcubierre metric. It is not the total energy of a buildable engine, total gravitational mass, or required power.</p>
+</section></div>
+<section class="panel">
+<h2 data-u="بلبلے کے گرد خلا">Space around the bubble (slice through the axis of motion)</h2>
+<p class="note" data-u="جہاز درمیان میں ہے اور دائیں طرف جا رہا ہے۔ دیوار بہت پتلی ہو تو حلقہ دھندلا دکھ سکتا ہے۔">The ship is at the centre and moves to the right. If the wall is very thin compared with R, the ring may look faint or broken.</p>
+<p class="ur" dir="rtl" lang="ur" hidden>بلبلہ آگے کا خلا سکیڑتا ہے اور پیچھے کا پھیلاتا ہے۔ جہاز اپنی جگہ آرام سے رہتا ہے، جیسے لہر پر سوار تختہ۔</p>
+<div style="display:flex;flex-wrap:wrap;gap:15px">
+<figure style="flex:1 1 280px;margin:0"><canvas id="hExp" width="400" height="400"></canvas><figcaption class="note" data-u="نیلا رنگ: خلا سکڑ رہا ہے۔ سرخ رنگ: خلا پھیل رہا ہے۔">Expansion θ: <b style="color:#ff6b5e">red = space expands</b>, <b style="color:#5ea8ff">blue = space contracts</b></figcaption></figure>
+<figure style="flex:1 1 280px;margin:0"><canvas id="hRho" width="400" height="400"></canvas><figcaption class="note" data-u="جتنا روشن رنگ، اتنی زیادہ منفی توانائی۔ اصل میں یہ جہاز کے گرد ایک حلقہ ہے۔">Energy density ρ: <b style="color:#ffc477">brighter = more negative</b>. In 3D this is a ring around the direction of travel.</figcaption></figure>
+</div>
+</section>
+<section class="panel">
+<h2 data-u="استعمال ہونے والے فارمولے">EQUATIONS USED</h2>
+<div class="formula">
+ds² = −c²dt² + [dx − vₛ f(rₛ)dt]² + dy² + dz²<br>
+rₛ = √[(x−xₛ)²+y²+z²]<br>
+f(r) = {tanh[σ(r+R)] − tanh[σ(r−R)]}/{2 tanh(σR)}<br>
+σ = 1/Δ<br>
+ρ = −(c⁴/32πG)(vₛ/c)² [(y²+z²)/r²] [df/dr]²<br>
+E = ∫ρ dV = −(c⁴/12G)(vₛ/c)² ∫₀∞ r²[df/dr]² dr<br>
+θ = vₛ [(x−xₛ)/rₛ] df/dr<br>
+Thin wall: E ≈ −(c⁴/12G)(vₛ/c)² [R²/(3Δ) + (π²−6)Δ/36]
+</div>
+<p class="note" data-u="ان فارمولوں سے توانائی منفی نکلتی ہے، جو عام طبیعیات کے اصولوں سے ٹکراتی ہے۔">The one-dimensional integral is evaluated using Simpson’s rule. The equations correspond to the spherical Alcubierre bubble and its Eulerian energy density. The negative result indicates violation of classical energy conditions.</p>
+<p class="note" data-u="حساب درست ہونے کا مطلب یہ نہیں کہ یہ انجن بن سکتا ہے۔ اتنی منفی توانائی کا کوئی ذریعہ معلوم نہیں۔"><b>Physical limits:</b> a correct calculation does not mean this drive can be built. It needs negative energy far beyond anything known, and for v &gt; c it has horizon and causality problems.</p>
+
+</section>
+</main>
+<script>
+const G=6.67430e-11,c=299792458;
+const el=id=>document.getElementById(id);
+let urdu=false;
+function fmt(x){if(!Number.isFinite(x))return '—';return x.toExponential(4)}
+function calc(){
+ const R=+el('R').value,D=+el('D').value,beta=+el('V').value,N=+el('N').value;
+ el('rval').textContent=R+' m';el('dval').textContent=D+' m';el('vval').textContent=beta+' c';el('nval').textContent=N.toLocaleString();
+ // sigma is set from the selected wall thickness. The tanh profile is the published Alcubierre shape function.
+ const sigma=1/D, maxR=R+14*D, h=maxR/N;
+ const integrand=(r)=>{
+   const a=Math.tanh(sigma*(r+R)), b=Math.tanh(sigma*(r-R));
+   const sechA=1-a*a, sechB=1-b*b, den=2*Math.tanh(sigma*R);
+   const fp=sigma*(sechA-sechB)/den;
+   return r*r*fp*fp;
+ };
+ // Composite Simpson integration
+ let sum=integrand(0)+integrand(maxR);
+ for(let i=1;i<N;i++)sum+=(i%2?4:2)*integrand(i*h);
+ const I=sum*h/3;
+ const prefactor=-(Math.pow(c,4)/(12*G))*beta*beta;
+ const E=prefactor*I;
+ // Independent analytic check, valid only when the wall is thin compared with the radius.
+ const thin=R>=5*D;
+ const Ea=prefactor*(R*R/(3*D)+(Math.PI**2-6)*D/36);
+ const rel=Math.abs(E-Ea)/Math.abs(Ea)*100;
+ const msg=[];
+ if(!thin)msg.push('The wall is too thick for this radius, so the thin-wall formula is not shown. Lower Δ or raise R.');
+ if(h>D/4)msg.push('Too few samples for this thin wall: the numerical result may be inaccurate. Raise the resolution.');
+ if(beta>1)msg.push('v > c: horizons form and causality problems arise.');
+ if(urdu){msg.length=0;
+  if(!thin)msg.push('دیوار بہت موٹی ہے۔ اسے پتلا کریں یا بلبلہ بڑا کریں۔');
+  if(h>D/4)msg.push('حساب کی باریکی کم ہے، اسے بڑھائیں۔');
+  if(beta>1)msg.push('روشنی سے تیز رفتار پر سبب اور نتیجے کی ترتیب کے مسائل پیدا ہوتے ہیں۔');}
+ el('alerts').textContent=msg.join(' ');el('alerts').dir=urdu?'rtl':'ltr';
+ const m=Math.abs(E)/(c*c);
+ el('energy').textContent=fmt(E)+' J';
+ el('theory').textContent=thin?fmt(Ea)+' J':'—';
+ el('difference').textContent=thin?fmt(rel)+' %':'—';
+ el('mass').textContent=fmt(m)+' kg';
+ el('radius').textContent=R+' m';el('wall').textContent=D+' m';
+ const sun=m/1.989e30, big=sun>=1, num=+(big?sun:m/1.898e27).toPrecision(2);
+ el('compare').textContent=urdu?'یہ توانائی تقریباً '+num+(big?' سورجوں':' مشتری سیاروں')+' کے پورے مادے کے برابر ہے، اور وہ بھی منفی۔':'About the mass-energy of '+num+(big?' Suns':' Jupiters')+', and negative.';
+ el('compare').dir=urdu?'rtl':'ltr';
+ draw(R,D,sigma);
+ drawRho(R,D,sigma,beta);
+ drawMaps(R,D,sigma);
+}
+function draw(R,D,sigma){
+ const cv=el('plot'),ctx=cv.getContext('2d'),w=cv.width,h=cv.height;
+ ctx.clearRect(0,0,w,h);
+ const left=55,right=w-25,top=25,bottom=h-48;
+ ctx.strokeStyle='#29425c';ctx.lineWidth=1;
+ for(let i=0;i<=5;i++){let y=top+(bottom-top)*i/5;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke()}
+ const xmax=R+5*D;
+ const f=r=>(Math.tanh(sigma*(r+R))-Math.tanh(sigma*(r-R)))/(2*Math.tanh(sigma*R));
+ ctx.beginPath();
+ for(let i=0;i<=500;i++){let r=xmax*i/500,x=left+(right-left)*i/500,y=bottom-f(r)*(bottom-top);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}
+ ctx.strokeStyle='#66dcff';ctx.lineWidth=3;ctx.stroke();
+ const xR=left+(right-left)*R/xmax;
+ ctx.setLineDash([6,5]);ctx.strokeStyle='#ffc477';ctx.beginPath();ctx.moveTo(xR,top);ctx.lineTo(xR,bottom);ctx.stroke();ctx.setLineDash([]);
+ ctx.fillStyle='#c6d7e8';ctx.font='14px system-ui';ctx.textAlign='center';
+ ctx.fillText('r (meters)',(left+right)/2,h-12);
+ ctx.textAlign='right';ctx.fillText('f(r)',left-8,(top+bottom)/2);ctx.fillText('1',left-12,top+5);ctx.fillText('0',left-12,bottom+4);
+ ctx.fillStyle='#ffc477';ctx.fillText('R',xR,top-7);
+}
+function drawRho(R,D,sigma,beta){
+ const cv=el('rho'),ctx=cv.getContext('2d'),w=cv.width,h=cv.height;
+ ctx.clearRect(0,0,w,h);
+ const left=55,right=w-25,top=45,bottom=h-48,xmax=R+5*D;
+ const k=-Math.pow(c,4)/(32*Math.PI*G)*beta*beta, den=2*Math.tanh(sigma*R);
+ const rho=r=>{const a=Math.tanh(sigma*(r+R)),b=Math.tanh(sigma*(r-R));const fp=sigma*(b*b-a*a)/den;return k*fp*fp};
+ const pts=[];for(let i=0;i<=3000;i++){const r=xmax*i/3000;pts.push([r,rho(r)])}
+ const min=Math.min(...pts.map(p=>p[1]));
+ ctx.strokeStyle='#29425c';ctx.lineWidth=1;ctx.strokeRect(left,top,right-left,bottom-top);
+ ctx.beginPath();
+ pts.forEach(([r,v],i)=>{const x=left+(right-left)*r/xmax,y=top+(bottom-top)*v/min;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});
+ ctx.strokeStyle='#ffc477';ctx.lineWidth=3;ctx.stroke();
+ ctx.fillStyle='#c6d7e8';ctx.font='18px system-ui';ctx.textAlign='left';
+ ctx.fillText('ρ (J/m³), minimum: '+min.toExponential(3),left,28);
+ ctx.textAlign='right';ctx.fillText('0',left-10,top+6);ctx.fillText('min',left-8,bottom);
+ ctx.textAlign='center';ctx.fillText('r (meters), 0 to '+xmax,(left+right)/2,h-14);
+}
+// Colours are scaled to each map's own maximum, so they show shape, not absolute size.
+function drawMaps(R,D,sigma){
+ const half=R+5*D, den=2*Math.tanh(sigma*R);
+ const fp=r=>{const a=Math.tanh(sigma*(r+R)),b=Math.tanh(sigma*(r-R));return sigma*(b*b-a*a)/den};
+ let peak=0;for(let i=0;i<=3000;i++)peak=Math.max(peak,Math.abs(fp(half*i/3000)));
+ const paint=(id,colour)=>{
+  const cv=el(id),ctx=cv.getContext('2d'),n=cv.width,img=ctx.createImageData(n,n);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+   const x=((i+.5)/n*2-1)*half,y=(1-(j+.5)/n*2)*half,r=Math.hypot(x,y);
+   const rgb=colour(x/r,y/r,fp(r)/peak),k=4*(j*n+i);
+   img.data.set([rgb[0],rgb[1],rgb[2],255],k);
+  }
+  ctx.putImageData(img,0,0);
+  ctx.fillStyle='#fff';ctx.font='16px system-ui';ctx.fillText(urdu?'حرکت →':'motion →',n-80,22);
+  ctx.beginPath();ctx.arc(n/2,n/2,4,0,7);ctx.fill();
+ };
+ const mix=(to,t)=>[8,21,34].map((v,i)=>Math.round(v+(to[i]-v)*Math.min(1,t)));
+ paint('hExp',(cos,sin,d)=>{const t=cos*d;return mix(t>0?[255,107,94]:[94,168,255],Math.abs(t))});
+ paint('hRho',(cos,sin,d)=>mix([255,196,119],sin*sin*d*d));
+}
+el('lang').onclick=()=>{
+ urdu=!urdu;el('lang').textContent=urdu?'English':'اردو';
+ document.querySelectorAll('[data-u]').forEach(e=>{
+  if(e.dataset.en===undefined)e.dataset.en=e.innerHTML;
+  e.innerHTML=urdu?e.dataset.u:e.dataset.en;e.dir=urdu?'rtl':'ltr';e.lang=urdu?'ur':'en';
+ });
+ document.querySelectorAll('.ur').forEach(e=>e.hidden=!urdu);
+ calc();
+};
+['R','D','V','N'].forEach(id=>el(id).addEventListener('input',calc));el('calc').onclick=calc;calc();
+
+// Schematic only: grid spacing shrinks ahead of the ship and grows behind it.
+{
+ const cv=el('anim'),g=cv.getContext('2d'),W=800,H=400,R=110,k=.7,gap=40;
+ let dust=[],burst=[],sig=0,held=0,t=0,w=45,on=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const X=(u,y)=>u+k*Math.exp(-((y/R)**2))*w*(Math.tanh((u+R)/w)-Math.tanh((u-R)/w));
+ const line=pts=>{g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(W/2+x,H/2+y):g.moveTo(W/2+x,H/2+y));g.stroke()};
+ const frame=()=>{
+  w=Math.min(90,Math.max(12,225*el('D').value/el('R').value));
+  g.clearRect(0,0,W,H);g.strokeStyle='#3f7fa8';g.lineWidth=1.5;
+  for(let u=-520-t;u<=520;u+=gap){const p=[];for(let y=-200;y<=200;y+=8)p.push([X(u,y),y]);line(p)}
+  for(let y=-200;y<=200;y+=gap)line([[-400,y],[400,y]]);
+  g.fillStyle='#ffc477';g.beginPath();g.moveTo(22,H/2*0);g.moveTo(W/2+22,H/2);g.lineTo(W/2-14,H/2-12);g.lineTo(W/2-14,H/2+12);g.fill();
+ };
+ const hazards=()=>{
+  const b=+el('V').value,fast=b>1;
+  if(Math.random()<.3)dust.push([400,Math.random()*160-80,false]);
+  g.fillStyle='#fff';
+  for(const d of dust){
+   if(!d[2]){d[0]-=3*b;if(fast&&d[0]<=R){d[0]=R+Math.random()*12;d[2]=true;held++}}
+   g.fillRect(W/2+d[0],H/2+d[1],3,3);
+  }
+  dust=dust.filter(d=>d[0]>-400);
+  if(held>250){dust.splice(dust.findIndex(d=>d[2]),1);held--}
+  if(!fast){dust=dust.filter(d=>!d[2]);held=0}
+  if(fast){
+   sig=(sig+2)%110;const stopAt=R/b;
+   g.fillStyle='#7dff9b';g.beginPath();g.arc(W/2+Math.min(sig,stopAt),H/2,5,0,7);g.fill();
+   g.strokeStyle='#ff6b5e';g.setLineDash([6,5]);line([[stopAt,-90],[stopAt,90]]);g.setLineDash([]);
+  }
+  g.fillStyle='#ff6b5e';
+  for(const q of burst){q[0]+=q[2];q[1]+=q[3];g.fillRect(W/2+q[0],H/2+q[1],5,5)}
+  burst=burst.filter(q=>q[0]<400);
+ };
+ el('stop').onclick=()=>{
+  burst=dust.filter(d=>d[2]).map(d=>[d[0],d[1],8+Math.random()*8,d[1]/20]);
+  dust=[];held=0;on=true;
+ };
+ const loop=()=>{if(on){t=(t+1.5*el('V').value)%gap;frame();hazards()}requestAnimationFrame(loop)};
+ el('play').onclick=()=>on=!on;
+ frame();loop();
+}
+</script></body></html>
